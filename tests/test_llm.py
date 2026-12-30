@@ -64,6 +64,14 @@ class OpenAICompatLLMTest(unittest.TestCase):
         self.assertEqual(request["body"]["model"], "test-model")
         self.assertEqual(request["body"]["messages"], [{"role": "user", "content": "hi"}])
 
+    def test_temperature_is_only_sent_when_configured(self):
+        server, llm = self.serve([(200, ok_body("a")), (200, ok_body("b"))])
+        llm.complete([])
+        llm.temperature = 0
+        llm.complete([])
+        self.assertNotIn("temperature", server.requests[0]["body"])
+        self.assertEqual(server.requests[1]["body"]["temperature"], 0)
+
     def test_retries_on_5xx_and_429_then_succeeds(self):
         server, llm = self.serve([(500, "oops"), (429, "slow down"), (200, ok_body("ok"))])
         self.assertEqual(llm.complete([]), "ok")

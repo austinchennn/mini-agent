@@ -31,6 +31,7 @@ class OpenAICompatLLM:
         model: str | None = None,
         timeout_s: float = 60.0,
         max_retries: int = 2,
+        temperature: float | None = None,
     ) -> None:
         self.api_key = api_key or os.environ.get("LLM_API_KEY", "")
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
@@ -39,10 +40,15 @@ class OpenAICompatLLM:
             raise LLMError("请先设置环境变量 LLM_API_KEY 和 LLM_MODEL（可选 LLM_BASE_URL）")
         self.timeout_s = timeout_s
         self.max_retries = max_retries
+        self.temperature = temperature
 
     def complete(self, messages: list[dict]) -> str:
-        # temperature=0：让"调不调工具"的决策尽量稳定、可复现。
-        body = json.dumps({"model": self.model, "messages": messages, "temperature": 0}).encode("utf-8")
+        payload: dict = {"model": self.model, "messages": messages}
+        # 默认不传 temperature：一些较新的模型不接受自定义值，会直接返回 400。
+        # 模型支持时可以设成 0，让"调不调工具"的决策更稳定。
+        if self.temperature is not None:
+            payload["temperature"] = self.temperature
+        body = json.dumps(payload).encode("utf-8")
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=body,
